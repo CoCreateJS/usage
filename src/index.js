@@ -19,14 +19,14 @@ import config from '@cocreate/config';
 import { getValueFromObject, dotNotationToObject } from '@cocreate/utils';
 
 let server = null;                               // Reference to the main CoCreateServer instance
-let platformOrgId = 'platform';                 // Master platform organization ID
+let platformOrgId = 'platform';                 // Platform organization ID
 let isRunning = false;                          // Service execution flag
 let listenersBound = false;                     // Process event listener guard
 let usageConfig = {};                           // In-memory configuration registry
 
 function logPrefix() {
     const workerId = server?.workerId || process.env.WORKER_ID;
-    return `[@cocreate/usage] ${workerId ? `[WORKER ${workerId}]` : '[MASTER]'}`;
+    return `[@cocreate/usage] ${workerId ? `[WORKER ${workerId}]` : '[PRIMARY]'}`;
 }
 
 // Default configuration settings
@@ -1098,7 +1098,7 @@ async function saveToLedgerDatabase(organization_id, stats) {
             method: 'object.create',
             array: 'servers_bandwidth',
             object: {
-                organization_id: platformOrgId,   // Master platform workspace
+                organization_id: platformOrgId,   // Platform workspace
                 organization: organization_id,       // Client tenant who generated the bandwidth
                 ingressBytes: stats.ingressBytes,
                 egressBytes: stats.egressBytes,
