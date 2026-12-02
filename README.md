@@ -22,7 +22,7 @@ does not change the pricing algorithm:
 ```js
 process.emit('usage', {
     type: 'ai',
-    organization_id: 'organization-id',
+    organizationId: 'organization-id',
     provider: 'openai',
     model: 'gpt-5',
     usage: {
@@ -74,7 +74,7 @@ determines their effect on the balance:
 process.emit('usage', {
     type: 'funds',
     direction: 'credit',
-    organization_id: 'organization-id',
+    organizationId: 'organization-id',
     amount: 2500000,
     currency: 'USD',
     precision: 6,
@@ -98,7 +98,7 @@ crediting it again:
 
 ```js
 await usage.payment({
-    organization_id: 'organization-id',
+    organizationId: 'organization-id',
     provider: 'stripe',
     event_id: 'evt_provider-event-id',
     payment_intent_id: 'pi_provider-payment-id',

@@ -38,7 +38,7 @@ const defaults = {
 };
 
 // Double-buffer map tracking separate platform and tenant blocks per organization
-// Key: organization_id -> Value: { tenant, platform, tenantTimer }
+// Key: organizationId -> Value: { tenant, platform, tenantTimer }
 const bandwidthMap = new Map();
 
 // AI usage is grouped per tenant, provider, and model. Tenant and platform
@@ -67,10 +67,10 @@ async function loadUsageConfig() {
         const sysConfig = await config.get('usage') || await config.get('servers_usage');
         let dbConfig = null;
 
-        if (server && (server.organization_id || platformOrgId)) {
+        if (server && (server.organizationId || platformOrgId)) {
             dbConfig = await config.query({
                 type: 'usage',
-                organization_id: server.organization_id || platformOrgId,
+                organizationId: server.organizationId || platformOrgId,
                 server: server.host
             });
         }
@@ -296,10 +296,10 @@ function fixedAmountToNumber(amount, precision) {
     return value;
 }
 
-function createPricedUsageObject(organization_id, options) {
+function createPricedUsageObject(organizationId, options) {
     const { charges, totals } = calculatePrice(options);
     const excluded = new Set([
-        'organization_id',
+        'organizationId',
         'usage',
         'pricing',
         'sample',
@@ -317,7 +317,7 @@ function createPricedUsageObject(organization_id, options) {
 
     return {
         ...metadata,
-        organization_id,
+        organizationId,
         direction: 'debit',
         usage: cloneSerializable(options.usage),
         pricing: cloneSerializable(options.pricing),
@@ -332,7 +332,7 @@ function createPricedUsageObject(organization_id, options) {
     };
 }
 
-function createCreditObject(organization_id, options) {
+function createCreditObject(organizationId, options) {
     const ledgerPrecision = getLedgerPrecision();
     const normalized = normalizeLedgerAmount(
         options.amount,
@@ -341,7 +341,7 @@ function createCreditObject(organization_id, options) {
     );
     const currency = String(options.currency || 'USD').toUpperCase();
     const excluded = new Set([
-        'organization_id',
+        'organizationId',
         'direction',
         'amount',
         'currency',
@@ -356,7 +356,7 @@ function createCreditObject(organization_id, options) {
 
     return {
         ...metadata,
-        organization_id,
+        organizationId,
         direction: 'credit',
         amount: normalized.amount,
         currency,
@@ -375,7 +375,7 @@ function createCreditObject(organization_id, options) {
     };
 }
 
-async function writeLedgerEntry(organization_id, usageObject) {
+async function writeLedgerEntry(organizationId, usageObject) {
     if (!server?.db) {
         throw new Error('server.db is not available to save a ledger entry.');
     }
@@ -384,20 +384,20 @@ async function writeLedgerEntry(organization_id, usageObject) {
         method: 'db.object.create',
         array: 'servers_usage',
         object: usageObject,
-        organization_id
+        organizationId
     })];
 
-    if (platformOrgId !== organization_id) {
+    if (platformOrgId !== organizationId) {
         writes.push(server.db.execute({
             method: 'db.object.create',
             array: 'servers_usage',
             object: {
                 ...usageObject,
-                organization_id: platformOrgId,
-                organization: organization_id,
+                organizationId: platformOrgId,
+                organization: organizationId,
                 processed: false
             },
-            organization_id: platformOrgId
+            organizationId: platformOrgId
         }));
     }
 
@@ -406,11 +406,11 @@ async function writeLedgerEntry(organization_id, usageObject) {
     if (failedResponse) {
         throw new Error(`Failed to write ledger entry: ${JSON.stringify(failedResponse.error)}`);
     }
-    await applyBalanceEntry(organization_id, usageObject);
+    await applyBalanceEntry(organizationId, usageObject);
     return usageObject;
 }
 
-async function applyBalanceEntry(organization_id, usageObject) {
+async function applyBalanceEntry(organizationId, usageObject) {
     const totals = Array.isArray(usageObject.totals) ? usageObject.totals : [];
     if (totals.length !== 1) {
         if (totals.length > 1) {
@@ -429,10 +429,10 @@ async function applyBalanceEntry(organization_id, usageObject) {
         method: 'db.object.update',
         array: 'organizations',
         object: {
-            uuid: organization_id,
+            uuid: organizationId,
             '$inc.balance': delta
         },
-        organization_id: platformOrgId
+        organizationId: platformOrgId
     });
 
     if (hasResponseError(update)) {
@@ -442,22 +442,22 @@ async function applyBalanceEntry(organization_id, usageObject) {
     const response = await server.db.execute({
         method: 'db.object.read',
         array: 'organizations',
-        object: { uuid: organization_id },
-        organization_id: platformOrgId
+        object: { uuid: organizationId },
+        organizationId: platformOrgId
     });
     const organization = Array.isArray(response?.object)
         ? response.object[0]
         : response?.object;
 
     if (!organization || !Number.isFinite(Number(organization.balance))) {
-        throw new Error(`Unable to read the updated balance for organization ${organization_id}.`);
+        throw new Error(`Unable to read the updated balance for organization ${organizationId}.`);
     }
 
     const balance = Number(organization.balance);
     const organizationBalance = balance > 0;
     const event = {
         method: 'organization.balance',
-        organization_id,
+        organizationId,
         organizationBalance,
         balance,
         currency: total.currency
@@ -466,14 +466,14 @@ async function applyBalanceEntry(organization_id, usageObject) {
     process.emit('organization.balance', event);
 }
 
-async function savePricedUsage(organization_id, options) {
-    const usageObject = createPricedUsageObject(organization_id, options);
-    return writeLedgerEntry(organization_id, usageObject);
+async function savePricedUsage(organizationId, options) {
+    const usageObject = createPricedUsageObject(organizationId, options);
+    return writeLedgerEntry(organizationId, usageObject);
 }
 
-async function saveCredit(organization_id, options) {
-    const creditObject = createCreditObject(organization_id, options);
-    return writeLedgerEntry(organization_id, creditObject);
+async function saveCredit(organizationId, options) {
+    const creditObject = createCreditObject(organizationId, options);
+    return writeLedgerEntry(organizationId, creditObject);
 }
 
 function firstObject(response) {
@@ -490,11 +490,11 @@ function getPaymentReference(options = {}) {
         options.reference?.transaction_id;
 }
 
-async function findPaymentTransaction(organization_id, provider, paymentReference) {
+async function findPaymentTransaction(organizationId, provider, paymentReference) {
     const response = await server.db.execute({
         method: 'db.object.read',
         array: 'transactions',
-        organization_id,
+        organizationId,
         filter: {
             query: {
                 provider,
@@ -510,11 +510,11 @@ async function findPaymentTransaction(organization_id, provider, paymentReferenc
     return firstObject(response);
 }
 
-async function updatePaymentTransaction(organization_id, transaction, update) {
+async function updatePaymentTransaction(organizationId, transaction, update) {
     const response = await server.db.execute({
         method: 'db.object.update',
         array: 'transactions',
-        organization_id,
+        organizationId,
         object: {
             uuid: transaction.uuid,
             ...update
@@ -527,7 +527,7 @@ async function updatePaymentTransaction(organization_id, transaction, update) {
     return { ...transaction, ...update };
 }
 
-async function createPaymentTransaction(organization_id, options, provider, paymentReference) {
+async function createPaymentTransaction(organizationId, options, provider, paymentReference) {
     const precision = Number(options.precision ?? 2);
     const sourceAmount = toUnsignedBigInt(options.amount, 'amount').toString();
     const amount = fixedAmountToNumber(sourceAmount, precision);
@@ -542,7 +542,7 @@ async function createPaymentTransaction(organization_id, options, provider, paym
     const response = await server.db.execute({
         method: 'db.object.create',
         array: 'transactions',
-        organization_id,
+        organizationId,
         object: {
             type: 'credit',
             payment_type: 'usage_credit',
@@ -582,7 +582,7 @@ async function createPaymentTransaction(organization_id, options, provider, paym
  * @private
  * @environment server
  */
-async function savePayment(organization_id, options) {
+async function savePayment(organizationId, options) {
     if (!server?.db) {
         throw new Error('server.db is not available to record a payment.');
     }
@@ -601,7 +601,7 @@ async function savePayment(organization_id, options) {
     }
 
     let transaction = await findPaymentTransaction(
-        organization_id,
+        organizationId,
         provider,
         paymentReference
     );
@@ -612,7 +612,7 @@ async function savePayment(organization_id, options) {
 
     if (!transaction) {
         transaction = await createPaymentTransaction(
-            organization_id,
+            organizationId,
             options,
             provider,
             paymentReference
@@ -620,8 +620,8 @@ async function savePayment(organization_id, options) {
     }
 
     try {
-        const ledger = await saveCredit(organization_id, {
-            organization_id,
+        const ledger = await saveCredit(organizationId, {
+            organizationId,
             type: 'funds',
             provider,
             amount: options.amount,
@@ -638,7 +638,7 @@ async function savePayment(organization_id, options) {
         });
 
         transaction = await updatePaymentTransaction(
-            organization_id,
+            organizationId,
             transaction,
             {
                 ledger_status: 'applied',
@@ -650,7 +650,7 @@ async function savePayment(organization_id, options) {
         return { transaction, ledger, duplicate: false };
     } catch (error) {
         await updatePaymentTransaction(
-            organization_id,
+            organizationId,
             transaction,
             {
                 ledger_status: 'failed',
@@ -661,26 +661,26 @@ async function savePayment(organization_id, options) {
     }
 }
 
-function queueLedgerWrite(organization_id, writer) {
-    const previous = ledgerQueues.get(organization_id) || Promise.resolve();
+function queueLedgerWrite(organizationId, writer) {
+    const previous = ledgerQueues.get(organizationId) || Promise.resolve();
     const current = previous
         .catch(() => undefined)
         .then(writer);
 
-    ledgerQueues.set(organization_id, current);
+    ledgerQueues.set(organizationId, current);
     const cleanup = () => {
-        if (ledgerQueues.get(organization_id) === current) {
-            ledgerQueues.delete(organization_id);
+        if (ledgerQueues.get(organizationId) === current) {
+            ledgerQueues.delete(organizationId);
         }
     };
     current.then(cleanup, cleanup);
     return current;
 }
 
-function queuePricedUsage(organization_id, options) {
+function queuePricedUsage(organizationId, options) {
     return queueLedgerWrite(
-        organization_id,
-        () => savePricedUsage(organization_id, options)
+        organizationId,
+        () => savePricedUsage(organizationId, options)
     );
 }
 
@@ -689,19 +689,19 @@ function credit(options = {}) {
 }
 
 function payment(options = {}) {
-    if (!options || typeof options !== 'object' || !options.organization_id) {
-        throw new TypeError('organization_id is required to record a payment.');
+    if (!options || typeof options !== 'object' || !options.organizationId) {
+        throw new TypeError('organizationId is required to record a payment.');
     }
 
     return queueLedgerWrite(
-        options.organization_id,
-        () => savePayment(options.organization_id, options)
+        options.organizationId,
+        () => savePayment(options.organizationId, options)
     );
 }
 
 /**
  * Public ingress wrapper for transmitting bandwidth metrics into the usage system.
- * Accepts a normalized object: { organization_id, type, data, payload, bytes, ingressBytes, egressBytes }.
+ * Accepts a normalized object: { organizationId, type, data, payload, bytes, ingressBytes, egressBytes }.
  * `data` is the established event field; `payload` remains available as an alias.
  *
  * @param {Object} options - Usage transmission options
@@ -711,13 +711,13 @@ function payment(options = {}) {
 function send(options = {}) {
     if (!options || typeof options !== 'object') return;
 
-    const { organization_id, type } = options;
-    if (!organization_id) return;
+    const { organizationId, type } = options;
+    if (!organizationId) return;
 
     if (options.direction === 'credit') {
         return queueLedgerWrite(
-            organization_id,
-            () => saveCredit(organization_id, options)
+            organizationId,
+            () => saveCredit(organizationId, options)
         );
     }
 
@@ -727,7 +727,7 @@ function send(options = {}) {
         !Array.isArray(options.usage) &&
         Array.isArray(options.pricing)
     ) {
-        return queuePricedUsage(organization_id, options);
+        return queuePricedUsage(organizationId, options);
     }
 
     if (type === 'ai') {
@@ -751,7 +751,7 @@ function send(options = {}) {
         ingressBytes += byteCount;
     }
 
-    accumulate(organization_id, ingressBytes, egressBytes);
+    accumulate(organizationId, ingressBytes, egressBytes);
 }
 
 function normalizeCount(value) {
@@ -800,8 +800,8 @@ function addAIUsage(group, provider, model, sample, reference, now) {
  * @environment server
  */
 function accumulateAI(options = {}) {
-    const organization_id = options.organization_id;
-    if (!organization_id) return;
+    const organizationId = options.organizationId;
+    if (!organizationId) return;
 
     const sample = options.sample ?? options.usage ?? options.data ?? {};
     if (!sample || typeof sample !== 'object') return;
@@ -809,27 +809,27 @@ function accumulateAI(options = {}) {
     const provider = String(options.provider ?? sample.provider ?? 'unknown');
     const model = String(options.model ?? sample.model ?? 'unknown');
     const now = Date.now();
-    let groups = aiUsageMap.get(organization_id);
+    let groups = aiUsageMap.get(organizationId);
 
     if (!groups) {
         groups = {
             tenant: new Map(),
             platform: new Map(),
             timer: setInterval(() => {
-                flushAIWindow(organization_id).catch(err => {
-                    console.error(`${logPrefix()} Error flushing AI usage for ${organization_id}:`, err);
+                flushAIWindow(organizationId).catch(err => {
+                    console.error(`${logPrefix()} Error flushing AI usage for ${organizationId}:`, err);
                 });
             }, getTenantIntervalMs())
         };
-        aiUsageMap.set(organization_id, groups);
+        aiUsageMap.set(organizationId, groups);
     }
 
     addAIUsage(groups.tenant, provider, model, sample, options.reference, now);
     addAIUsage(groups.platform, provider, model, sample, options.reference, now);
 }
 
-async function flushAIGroup(organization_id, target) {
-    const groups = aiUsageMap.get(organization_id);
+async function flushAIGroup(organizationId, target) {
+    const groups = aiUsageMap.get(organizationId);
     const group = groups?.[target];
     if (!group?.size) return;
 
@@ -839,13 +839,13 @@ async function flushAIGroup(organization_id, target) {
     const writer = target === 'platform'
         ? saveAIToPlatformLedger
         : saveAIToTenantLedger;
-    await Promise.all([...group.values()].map(stats => writer(organization_id, stats)));
+    await Promise.all([...group.values()].map(stats => writer(organizationId, stats)));
 }
 
-async function flushAIWindow(organization_id) {
+async function flushAIWindow(organizationId) {
     await Promise.all([
-        flushAIGroup(organization_id, 'tenant'),
-        flushAIGroup(organization_id, 'platform')
+        flushAIGroup(organizationId, 'tenant'),
+        flushAIGroup(organizationId, 'platform')
     ]);
 }
 
@@ -854,13 +854,13 @@ async function flushAIWindow(organization_id) {
  * @private
  * @environment server
  */
-function accumulate(organization_id, ingressBytes = 0, egressBytes = 0) {
-    if (!organization_id) return;
+function accumulate(organizationId, ingressBytes = 0, egressBytes = 0) {
+    if (!organizationId) return;
 
     const totalIncoming = ingressBytes + egressBytes;
     if (totalIncoming === 0) return;
 
-    let stats = bandwidthMap.get(organization_id);
+    let stats = bandwidthMap.get(organizationId);
     const now = Date.now();
 
     if (!stats) {
@@ -882,12 +882,12 @@ function accumulate(organization_id, ingressBytes = 0, egressBytes = 0) {
                 sampleEnd: now
             },
             tenantTimer: setInterval(() => {
-                flushTenantWindow(organization_id).catch(err => {
-                    console.error(`${logPrefix()} Error flushing tenant window for ${organization_id}:`, err);
+                flushTenantWindow(organizationId).catch(err => {
+                    console.error(`${logPrefix()} Error flushing tenant window for ${organizationId}:`, err);
                 });
             }, getTenantIntervalMs())
         };
-        bandwidthMap.set(organization_id, stats);
+        bandwidthMap.set(organizationId, stats);
     }
 
     // 1. Accumulate Tenant Buffer (Flushes on 1-minute interval)
@@ -907,7 +907,7 @@ function accumulate(organization_id, ingressBytes = 0, egressBytes = 0) {
     // 3. Platform Flush Trigger: Save to platform ledger if accumulators hit byte threshold
     const flushThreshold = getFlushThresholdBytes();
     if (stats.platform.totalBytes >= flushThreshold) {
-        flushPlatformWindow(organization_id);
+        flushPlatformWindow(organizationId);
     }
 }
 
@@ -916,8 +916,8 @@ function accumulate(organization_id, ingressBytes = 0, egressBytes = 0) {
  * @private
  * @environment server
  */
-async function flushTenantWindow(organization_id) {
-    const stats = bandwidthMap.get(organization_id);
+async function flushTenantWindow(organizationId) {
+    const stats = bandwidthMap.get(organizationId);
     if (!stats || stats.tenant.totalBytes === 0) return;
 
     // Snapshot and reset synchronously BEFORE async call to prevent reentrancy races
@@ -932,7 +932,7 @@ async function flushTenantWindow(organization_id) {
         sampleEnd: now
     };
 
-    await saveToTenantBilling(organization_id, tenantData);
+    await saveToTenantBilling(organizationId, tenantData);
 }
 
 /**
@@ -940,8 +940,8 @@ async function flushTenantWindow(organization_id) {
  * @private
  * @environment server
  */
-async function flushPlatformWindow(organization_id) {
-    const stats = bandwidthMap.get(organization_id);
+async function flushPlatformWindow(organizationId) {
+    const stats = bandwidthMap.get(organizationId);
     if (!stats || stats.platform.totalBytes === 0) return;
 
     // Snapshot and reset synchronously BEFORE async call to prevent reentrancy races
@@ -956,21 +956,21 @@ async function flushPlatformWindow(organization_id) {
         sampleEnd: now
     };
 
-    await saveToLedgerDatabase(organization_id, platformData);
+    await saveToLedgerDatabase(organizationId, platformData);
 }
 
 /**
  * Target eviction: Clears timers and flushes all outstanding tenant & platform balances for an organization.
  * Called directly during org deletion or signal shedding (e.g. SIGTERM with orgId).
  *
- * @param {string} organization_id - Target organization ID
+ * @param {string} organizationId - Target organization ID
  * @private
  * @environment server
  */
-async function flushOrg(organization_id) {
-    const stats = bandwidthMap.get(organization_id);
-    const aiStats = aiUsageMap.get(organization_id);
-    const ledgerQueue = ledgerQueues.get(organization_id);
+async function flushOrg(organizationId) {
+    const stats = bandwidthMap.get(organizationId);
+    const aiStats = aiUsageMap.get(organizationId);
+    const ledgerQueue = ledgerQueues.get(organizationId);
     if (!stats && !aiStats && !ledgerQueue) return;
 
     if (stats?.tenantTimer) {
@@ -978,29 +978,29 @@ async function flushOrg(organization_id) {
     }
     if (aiStats?.timer) clearInterval(aiStats.timer);
 
-    await save(organization_id);
+    await save(organizationId);
 
-    bandwidthMap.delete(organization_id);
-    aiUsageMap.delete(organization_id);
+    bandwidthMap.delete(organizationId);
+    aiUsageMap.delete(organizationId);
 }
 
 /**
  * Forces an immediate save of in-memory usage metrics to the database.
- * If an organization_id is provided, saves only that target organization.
+ * If an organizationId is provided, saves only that target organization.
  * If omitted, saves all tracked organizations currently in memory.
  *
- * @param {string} [organization_id] - Optional target organization ID
+ * @param {string} [organizationId] - Optional target organization ID
  * @private
  * @environment server
  */
-async function save(organization_id) {
-    if (organization_id) {
+async function save(organizationId) {
+    if (organizationId) {
         const tasks = [
-            flushTenantWindow(organization_id),
-            flushPlatformWindow(organization_id),
-            flushAIWindow(organization_id)
+            flushTenantWindow(organizationId),
+            flushPlatformWindow(organizationId),
+            flushAIWindow(organizationId)
         ];
-        const ledgerQueue = ledgerQueues.get(organization_id);
+        const ledgerQueue = ledgerQueues.get(organizationId);
         if (ledgerQueue) tasks.push(ledgerQueue);
         await Promise.all(tasks);
     } else {
@@ -1019,9 +1019,9 @@ async function save(organization_id) {
     }
 }
 
-function createAIUsageObject(organization_id, stats) {
+function createAIUsageObject(organizationId, stats) {
     return {
-        organization_id,
+        organizationId,
         type: 'ai',
         provider: stats.provider,
         model: stats.model,
@@ -1044,7 +1044,7 @@ function createAIUsageObject(organization_id, stats) {
     };
 }
 
-async function saveAIToTenantLedger(organization_id, stats) {
+async function saveAIToTenantLedger(organizationId, stats) {
     try {
         if (!server?.db) {
             console.error(`${logPrefix()} server.db is not available to save tenant AI usage.`);
@@ -1053,15 +1053,15 @@ async function saveAIToTenantLedger(organization_id, stats) {
         await server.db.execute({
             method: 'db.object.create',
             array: 'servers_usage',
-            object: createAIUsageObject(organization_id, stats),
-            organization_id
+            object: createAIUsageObject(organizationId, stats),
+            organizationId
         });
     } catch (error) {
-        console.error(`${logPrefix()} Failed to write tenant AI usage for ${organization_id}:`, error);
+        console.error(`${logPrefix()} Failed to write tenant AI usage for ${organizationId}:`, error);
     }
 }
 
-async function saveAIToPlatformLedger(organization_id, stats) {
+async function saveAIToPlatformLedger(organizationId, stats) {
     try {
         if (!server?.db) {
             console.error(`${logPrefix()} server.db is not available to save platform AI usage.`);
@@ -1072,13 +1072,13 @@ async function saveAIToPlatformLedger(organization_id, stats) {
             array: 'servers_usage',
             object: {
                 ...createAIUsageObject(platformOrgId, stats),
-                organization: organization_id,
+                organization: organizationId,
                 processed: false
             },
-            organization_id: platformOrgId
+            organizationId: platformOrgId
         });
     } catch (error) {
-        console.error(`${logPrefix()} Failed to write platform AI usage for ${organization_id}:`, error);
+        console.error(`${logPrefix()} Failed to write platform AI usage for ${organizationId}:`, error);
     }
 }
 
@@ -1088,7 +1088,7 @@ async function saveAIToPlatformLedger(organization_id, stats) {
  * @private
  * @environment server
  */
-async function saveToLedgerDatabase(organization_id, stats) {
+async function saveToLedgerDatabase(organizationId, stats) {
     try {
         if (!server?.db) {
             console.error(`${logPrefix()} server.db is not available to save bandwidth ledger.`);
@@ -1098,8 +1098,8 @@ async function saveToLedgerDatabase(organization_id, stats) {
             method: 'db.object.create',
             array: 'servers_bandwidth',
             object: {
-                organization_id: platformOrgId,   // Platform workspace
-                organization: organization_id,       // Client tenant who generated the bandwidth
+                organizationId: platformOrgId,   // Platform workspace
+                organization: organizationId,       // Client tenant who generated the bandwidth
                 ingressBytes: stats.ingressBytes,
                 egressBytes: stats.egressBytes,
                 totalBytes: stats.totalBytes,
@@ -1109,10 +1109,10 @@ async function saveToLedgerDatabase(organization_id, stats) {
                 durationMs: stats.sampleEnd - stats.sampleStart,
                 processed: false                     // Ready for asynchronous billing calculations
             },
-            organization_id: platformOrgId        // Direct routing to Platform DB partition
+            organizationId: platformOrgId        // Direct routing to Platform DB partition
         });
     } catch (error) {
-        console.error(`${logPrefix()} Failed to write to servers_bandwidth for ${organization_id}:`, error);
+        console.error(`${logPrefix()} Failed to write to servers_bandwidth for ${organizationId}:`, error);
     }
 }
 
@@ -1122,7 +1122,7 @@ async function saveToLedgerDatabase(organization_id, stats) {
  * @private
  * @environment server
  */
-async function saveToTenantBilling(organization_id, stats) {
+async function saveToTenantBilling(organizationId, stats) {
     try {
         if (!server?.db) {
             console.error(`${logPrefix()} server.db is not available to save tenant usage.`);
@@ -1132,7 +1132,7 @@ async function saveToTenantBilling(organization_id, stats) {
             method: 'db.object.create',
             array: 'servers_usage',
             object: {
-                organization_id,                     // Tenant sandbox segment route
+                organizationId,                     // Tenant sandbox segment route
                 ingressBytes: stats.ingressBytes,
                 egressBytes: stats.egressBytes,
                 totalBytes: stats.totalBytes,
@@ -1141,10 +1141,10 @@ async function saveToTenantBilling(organization_id, stats) {
                 sampleEnd: new Date(stats.sampleEnd),
                 durationMs: stats.sampleEnd - stats.sampleStart
             },
-            organization_id: organization_id         // Direct routing to Client DB partition
+            organizationId: organizationId         // Direct routing to Client DB partition
         });
     } catch (error) {
-        console.error(`${logPrefix()} Failed to write to servers_usage for ${organization_id}:`, error);
+        console.error(`${logPrefix()} Failed to write to servers_usage for ${organizationId}:`, error);
     }
 }
 
@@ -1196,7 +1196,7 @@ function stop() {
 async function init(serverInstance, options = {}) {
     if (serverInstance && typeof serverInstance === 'object') {
         server = serverInstance;
-        platformOrgId = options.platformOrgId || serverInstance.organization_id || platformOrgId;
+        platformOrgId = options.platformOrgId || serverInstance.organizationId || platformOrgId;
     } else if (typeof serverInstance === 'string') {
         platformOrgId = serverInstance;
     } else if (options.platformOrgId) {

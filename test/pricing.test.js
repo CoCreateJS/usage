@@ -78,7 +78,7 @@ test('writes priced usage to tenant and platform ledgers', async () => {
     const writes = [];
     let balance = 5;
     const service = await Usage.init({
-        organization_id: 'platform',
+        organizationId: 'platform',
         host: 'test',
         db: {
             execute: async envelope => {
@@ -97,7 +97,7 @@ test('writes priced usage to tenant and platform ledgers', async () => {
     });
 
     await service.send({
-        organization_id: 'tenant',
+        organizationId: 'tenant',
         type: 'requests',
         usage: { requests: 2 },
         pricing: [{
@@ -113,12 +113,12 @@ test('writes priced usage to tenant and platform ledgers', async () => {
     service.stop();
 
     assert.equal(writes.length, 4);
-    assert.equal(writes[0].organization_id, 'tenant');
+    assert.equal(writes[0].organizationId, 'tenant');
     assert.equal(writes[0].object.direction, 'debit');
     assert.equal(writes[0].object.amount, '1000000000000');
     assert.equal(writes[0].object.reference.request_id, 'request-1');
     assert.deepEqual(writes[0].object.socket, { purpose: 'application data' });
-    assert.equal(writes[1].organization_id, 'platform');
+    assert.equal(writes[1].organizationId, 'platform');
     assert.equal(writes[1].object.organization, 'tenant');
     assert.equal(writes[1].object.processed, false);
     assert.equal(balance, 4);
@@ -128,7 +128,7 @@ test('records incoming funds as credits in the same ledger', async () => {
     const writes = [];
     let balance = 0;
     const service = await Usage.init({
-        organization_id: 'platform',
+        organizationId: 'platform',
         host: 'test',
         db: {
             execute: async envelope => {
@@ -147,7 +147,7 @@ test('records incoming funds as credits in the same ledger', async () => {
     });
 
     const entry = await service.credit({
-        organization_id: 'tenant',
+        organizationId: 'tenant',
         socket: { purpose: 'application data' },
         type: 'funds',
         amount: 2500000,
@@ -183,7 +183,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
     let balance = 0;
     let nextId = 1;
     const service = await Usage.init({
-        organization_id: 'platform',
+        organizationId: 'platform',
         host: 'test',
         db: {
             execute: async envelope => {
@@ -226,7 +226,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
     });
 
     const payment = await service.payment({
-        organization_id: 'tenant',
+        organizationId: 'tenant',
         provider: 'stripe',
         event_id: 'evt_1',
         payment_intent_id: 'pi_1',
@@ -238,7 +238,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
         payment_method_id: 'pm_1'
     });
     const duplicate = await service.payment({
-        organization_id: 'tenant',
+        organizationId: 'tenant',
         provider: 'stripe',
         event_id: 'evt_1',
         payment_intent_id: 'pi_1',
@@ -266,7 +266,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
 test('emits the organization gate after a debit depletes the balance', async () => {
     let balance = 0.25;
     const service = await Usage.init({
-        organization_id: 'platform',
+        organizationId: 'platform',
         host: 'test',
         db: {
             execute: async envelope => {
@@ -287,7 +287,7 @@ test('emits the organization gate after a debit depletes the balance', async () 
         process.once('organization.balance', resolve);
     });
     await service.send({
-        organization_id: 'tenant',
+        organizationId: 'tenant',
         type: 'requests',
         usage: { requests: 1 },
         pricing: [{
