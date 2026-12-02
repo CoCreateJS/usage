@@ -376,11 +376,11 @@ function createCreditObject(organization_id, options) {
 }
 
 async function writeLedgerEntry(organization_id, usageObject) {
-    if (!server?.crud) {
-        throw new Error('server.crud is not available to save a ledger entry.');
+    if (!server?.db) {
+        throw new Error('server.db is not available to save a ledger entry.');
     }
 
-    const writes = [server.crud.send({
+    const writes = [server.db.execute({
         method: 'object.create',
         array: 'servers_usage',
         object: usageObject,
@@ -388,7 +388,7 @@ async function writeLedgerEntry(organization_id, usageObject) {
     })];
 
     if (platformOrgId !== organization_id) {
-        writes.push(server.crud.send({
+        writes.push(server.db.execute({
             method: 'object.create',
             array: 'servers_usage',
             object: {
@@ -425,11 +425,11 @@ async function applyBalanceEntry(organization_id, usageObject) {
         ? unsignedAmount
         : -unsignedAmount;
 
-    const update = await server.crud.send({
+    const update = await server.db.execute({
         method: 'object.update',
         array: 'organizations',
         object: {
-            _id: organization_id,
+            uuid: organization_id,
             '$inc.balance': delta
         },
         organization_id: platformOrgId
@@ -439,10 +439,10 @@ async function applyBalanceEntry(organization_id, usageObject) {
         throw new Error(`Failed to update organization balance: ${JSON.stringify(update.error)}`);
     }
 
-    const response = await server.crud.send({
+    const response = await server.db.execute({
         method: 'object.read',
         array: 'organizations',
-        object: { _id: organization_id },
+        object: { uuid: organization_id },
         organization_id: platformOrgId
     });
     const organization = Array.isArray(response?.object)
@@ -491,7 +491,7 @@ function getPaymentReference(options = {}) {
 }
 
 async function findPaymentTransaction(organization_id, provider, paymentReference) {
-    const response = await server.crud.send({
+    const response = await server.db.execute({
         method: 'object.read',
         array: 'transactions',
         organization_id,
@@ -511,12 +511,12 @@ async function findPaymentTransaction(organization_id, provider, paymentReferenc
 }
 
 async function updatePaymentTransaction(organization_id, transaction, update) {
-    const response = await server.crud.send({
+    const response = await server.db.execute({
         method: 'object.update',
         array: 'transactions',
         organization_id,
         object: {
-            _id: transaction._id,
+            uuid: transaction.uuid,
             ...update
         }
     });
@@ -539,7 +539,7 @@ async function createPaymentTransaction(organization_id, options, provider, paym
         throw new TypeError('date must be a valid date when provided.');
     }
 
-    const response = await server.crud.send({
+    const response = await server.db.execute({
         method: 'object.create',
         array: 'transactions',
         organization_id,
@@ -569,8 +569,8 @@ async function createPaymentTransaction(organization_id, options, provider, paym
     }
 
     const transaction = firstObject(response);
-    if (!transaction?._id) {
-        throw new Error('Payment transaction was created without an _id.');
+    if (!transaction?.uuid) {
+        throw new Error('Payment transaction was created without an uuid.');
     }
     return transaction;
 }
@@ -583,8 +583,8 @@ async function createPaymentTransaction(organization_id, options, provider, paym
  * @environment server
  */
 async function savePayment(organization_id, options) {
-    if (!server?.crud) {
-        throw new Error('server.crud is not available to record a payment.');
+    if (!server?.db) {
+        throw new Error('server.db is not available to record a payment.');
     }
 
     const provider = String(options.provider || '').trim().toLowerCase();
@@ -633,7 +633,7 @@ async function savePayment(organization_id, options) {
                 provider,
                 event_id: options.event_id || options.eventId || options.reference?.event_id,
                 payment_intent_id: paymentReference,
-                transaction_id: transaction._id
+                transaction_id: transaction.uuid
             }
         });
 
@@ -1046,11 +1046,11 @@ function createAIUsageObject(organization_id, stats) {
 
 async function saveAIToTenantLedger(organization_id, stats) {
     try {
-        if (!server?.crud) {
-            console.error(`${logPrefix()} server.crud is not available to save tenant AI usage.`);
+        if (!server?.db) {
+            console.error(`${logPrefix()} server.db is not available to save tenant AI usage.`);
             return;
         }
-        await server.crud.send({
+        await server.db.execute({
             method: 'object.create',
             array: 'servers_usage',
             object: createAIUsageObject(organization_id, stats),
@@ -1063,11 +1063,11 @@ async function saveAIToTenantLedger(organization_id, stats) {
 
 async function saveAIToPlatformLedger(organization_id, stats) {
     try {
-        if (!server?.crud) {
-            console.error(`${logPrefix()} server.crud is not available to save platform AI usage.`);
+        if (!server?.db) {
+            console.error(`${logPrefix()} server.db is not available to save platform AI usage.`);
             return;
         }
-        await server.crud.send({
+        await server.db.execute({
             method: 'object.create',
             array: 'servers_usage',
             object: {
@@ -1090,11 +1090,11 @@ async function saveAIToPlatformLedger(organization_id, stats) {
  */
 async function saveToLedgerDatabase(organization_id, stats) {
     try {
-        if (!server?.crud) {
-            console.error(`${logPrefix()} server.crud is not available to save bandwidth ledger.`);
+        if (!server?.db) {
+            console.error(`${logPrefix()} server.db is not available to save bandwidth ledger.`);
             return;
         }
-        await server.crud.send({
+        await server.db.execute({
             method: 'object.create',
             array: 'servers_bandwidth',
             object: {
@@ -1124,11 +1124,11 @@ async function saveToLedgerDatabase(organization_id, stats) {
  */
 async function saveToTenantBilling(organization_id, stats) {
     try {
-        if (!server?.crud) {
-            console.error(`${logPrefix()} server.crud is not available to save tenant usage.`);
+        if (!server?.db) {
+            console.error(`${logPrefix()} server.db is not available to save tenant usage.`);
             return;
         }
-        await server.crud.send({
+        await server.db.execute({
             method: 'object.create',
             array: 'servers_usage',
             object: {

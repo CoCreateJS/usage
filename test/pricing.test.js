@@ -80,8 +80,8 @@ test('writes priced usage to tenant and platform ledgers', async () => {
     const service = await Usage.init({
         organization_id: 'platform',
         host: 'test',
-        crud: {
-            send: async envelope => {
+        db: {
+            execute: async envelope => {
                 writes.push(envelope);
                 if (envelope.method === 'object.update') {
                     balance += envelope.object['$inc.balance'];
@@ -130,8 +130,8 @@ test('records incoming funds as credits in the same ledger', async () => {
     const service = await Usage.init({
         organization_id: 'platform',
         host: 'test',
-        crud: {
-            send: async envelope => {
+        db: {
+            execute: async envelope => {
                 writes.push(envelope);
                 if (envelope.method === 'object.update') {
                     balance += envelope.object['$inc.balance'];
@@ -185,8 +185,8 @@ test('stores a successful Stripe payment before applying its credit', async () =
     const service = await Usage.init({
         organization_id: 'platform',
         host: 'test',
-        crud: {
-            send: async envelope => {
+        db: {
+            execute: async envelope => {
                 writes.push(envelope);
                 if (envelope.array === 'transactions') {
                     if (envelope.method === 'object.read') {
@@ -268,8 +268,8 @@ test('emits the organization gate after a debit depletes the balance', async () 
     const service = await Usage.init({
         organization_id: 'platform',
         host: 'test',
-        crud: {
-            send: async envelope => {
+        db: {
+            execute: async envelope => {
                 if (envelope.method === 'object.update') {
                     balance += envelope.object['$inc.balance'];
                 } else if (
