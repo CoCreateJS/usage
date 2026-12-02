@@ -83,10 +83,10 @@ test('writes priced usage to tenant and platform ledgers', async () => {
         db: {
             execute: async envelope => {
                 writes.push(envelope);
-                if (envelope.method === 'object.update') {
+                if (envelope.method === 'db.object.update') {
                     balance += envelope.object['$inc.balance'];
                 } else if (
-                    envelope.method === 'object.read' &&
+                    envelope.method === 'db.object.read' &&
                     envelope.array === 'organizations'
                 ) {
                     return { object: [{ _id: 'tenant', balance }] };
@@ -133,10 +133,10 @@ test('records incoming funds as credits in the same ledger', async () => {
         db: {
             execute: async envelope => {
                 writes.push(envelope);
-                if (envelope.method === 'object.update') {
+                if (envelope.method === 'db.object.update') {
                     balance += envelope.object['$inc.balance'];
                 } else if (
-                    envelope.method === 'object.read' &&
+                    envelope.method === 'db.object.read' &&
                     envelope.array === 'organizations'
                 ) {
                     return { object: [{ _id: 'tenant', balance }] };
@@ -189,7 +189,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
             execute: async envelope => {
                 writes.push(envelope);
                 if (envelope.array === 'transactions') {
-                    if (envelope.method === 'object.read') {
+                    if (envelope.method === 'db.object.read') {
                         const query = envelope.filter.query;
                         return {
                             object: transactions.filter(item =>
@@ -198,7 +198,7 @@ test('stores a successful Stripe payment before applying its credit', async () =
                             )
                         };
                     }
-                    if (envelope.method === 'object.create') {
+                    if (envelope.method === 'db.object.create') {
                         const transaction = {
                             ...envelope.object,
                             _id: `transaction-${nextId++}`
@@ -206,16 +206,16 @@ test('stores a successful Stripe payment before applying its credit', async () =
                         transactions.push(transaction);
                         return { object: [transaction] };
                     }
-                    if (envelope.method === 'object.update') {
+                    if (envelope.method === 'db.object.update') {
                         const transaction = transactions.find(item => item._id === envelope.object._id);
                         Object.assign(transaction, envelope.object);
                         return { object: [transaction] };
                     }
                 }
-                if (envelope.method === 'object.update') {
+                if (envelope.method === 'db.object.update') {
                     balance += envelope.object['$inc.balance'];
                 } else if (
-                    envelope.method === 'object.read' &&
+                    envelope.method === 'db.object.read' &&
                     envelope.array === 'organizations'
                 ) {
                     return { object: [{ _id: 'tenant', balance }] };
@@ -270,10 +270,10 @@ test('emits the organization gate after a debit depletes the balance', async () 
         host: 'test',
         db: {
             execute: async envelope => {
-                if (envelope.method === 'object.update') {
+                if (envelope.method === 'db.object.update') {
                     balance += envelope.object['$inc.balance'];
                 } else if (
-                    envelope.method === 'object.read' &&
+                    envelope.method === 'db.object.read' &&
                     envelope.array === 'organizations'
                 ) {
                     return { object: [{ _id: 'tenant', balance }] };

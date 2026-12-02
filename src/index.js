@@ -381,7 +381,7 @@ async function writeLedgerEntry(organization_id, usageObject) {
     }
 
     const writes = [server.db.execute({
-        method: 'object.create',
+        method: 'db.object.create',
         array: 'servers_usage',
         object: usageObject,
         organization_id
@@ -389,7 +389,7 @@ async function writeLedgerEntry(organization_id, usageObject) {
 
     if (platformOrgId !== organization_id) {
         writes.push(server.db.execute({
-            method: 'object.create',
+            method: 'db.object.create',
             array: 'servers_usage',
             object: {
                 ...usageObject,
@@ -426,7 +426,7 @@ async function applyBalanceEntry(organization_id, usageObject) {
         : -unsignedAmount;
 
     const update = await server.db.execute({
-        method: 'object.update',
+        method: 'db.object.update',
         array: 'organizations',
         object: {
             uuid: organization_id,
@@ -440,7 +440,7 @@ async function applyBalanceEntry(organization_id, usageObject) {
     }
 
     const response = await server.db.execute({
-        method: 'object.read',
+        method: 'db.object.read',
         array: 'organizations',
         object: { uuid: organization_id },
         organization_id: platformOrgId
@@ -492,7 +492,7 @@ function getPaymentReference(options = {}) {
 
 async function findPaymentTransaction(organization_id, provider, paymentReference) {
     const response = await server.db.execute({
-        method: 'object.read',
+        method: 'db.object.read',
         array: 'transactions',
         organization_id,
         filter: {
@@ -512,7 +512,7 @@ async function findPaymentTransaction(organization_id, provider, paymentReferenc
 
 async function updatePaymentTransaction(organization_id, transaction, update) {
     const response = await server.db.execute({
-        method: 'object.update',
+        method: 'db.object.update',
         array: 'transactions',
         organization_id,
         object: {
@@ -540,7 +540,7 @@ async function createPaymentTransaction(organization_id, options, provider, paym
     }
 
     const response = await server.db.execute({
-        method: 'object.create',
+        method: 'db.object.create',
         array: 'transactions',
         organization_id,
         object: {
@@ -1051,7 +1051,7 @@ async function saveAIToTenantLedger(organization_id, stats) {
             return;
         }
         await server.db.execute({
-            method: 'object.create',
+            method: 'db.object.create',
             array: 'servers_usage',
             object: createAIUsageObject(organization_id, stats),
             organization_id
@@ -1068,7 +1068,7 @@ async function saveAIToPlatformLedger(organization_id, stats) {
             return;
         }
         await server.db.execute({
-            method: 'object.create',
+            method: 'db.object.create',
             array: 'servers_usage',
             object: {
                 ...createAIUsageObject(platformOrgId, stats),
@@ -1095,7 +1095,7 @@ async function saveToLedgerDatabase(organization_id, stats) {
             return;
         }
         await server.db.execute({
-            method: 'object.create',
+            method: 'db.object.create',
             array: 'servers_bandwidth',
             object: {
                 organization_id: platformOrgId,   // Platform workspace
@@ -1129,7 +1129,7 @@ async function saveToTenantBilling(organization_id, stats) {
             return;
         }
         await server.db.execute({
-            method: 'object.create',
+            method: 'db.object.create',
             array: 'servers_usage',
             object: {
                 organization_id,                     // Tenant sandbox segment route
