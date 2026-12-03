@@ -15,7 +15,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  ********************************************************************************/
 
-import config from '@cocreate/config';
 import { getValueFromObject, dotNotationToObject } from '@cocreate/utils';
 
 let server = null;                               // Reference to the main CoCreateServer instance
@@ -58,21 +57,17 @@ const aiTokenFields = [
 ];
 
 /**
- * Loads usage tracking configuration using @cocreate/config and queries database overrides.
+ * Loads usage tracking configuration using the server Config API and queries database overrides.
  * @private
  * @environment server
  */
 async function loadUsageConfig() {
     try {
-        const sysConfig = await config.get('usage') || await config.get('servers_usage');
+        const sysConfig = await server.config.get('usage') || await server.config.get('servers_usage');
         let dbConfig = null;
 
         if (server && (server.organizationId || platformOrgId)) {
-            dbConfig = await config.query({
-                type: 'usage',
-                organizationId: server.organizationId || platformOrgId,
-                server: server.host
-            });
+            dbConfig = await server.config.query('usage');
         }
 
         if (sysConfig) dotNotationToObject(usageConfig, sysConfig);

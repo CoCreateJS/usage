@@ -36,7 +36,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@cocreate/config": "^2.0.1",
     "@cocreate/crud": "^0.0.0-stage",
     "@cocreate/utils": "^2.0.2"
   }
