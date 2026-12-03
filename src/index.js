@@ -381,7 +381,7 @@ async function writeLedgerEntry(organizationId, usageObject) {
     }
 
     const writes = [server.db.execute({
-        method: 'db.object.create',
+        execute: 'db.object.create',
         array: 'servers_usage',
         object: usageObject,
         organizationId
@@ -389,7 +389,7 @@ async function writeLedgerEntry(organizationId, usageObject) {
 
     if (platformOrgId !== organizationId) {
         writes.push(server.db.execute({
-            method: 'db.object.create',
+            execute: 'db.object.create',
             array: 'servers_usage',
             object: {
                 ...usageObject,
@@ -426,7 +426,7 @@ async function applyBalanceEntry(organizationId, usageObject) {
         : -unsignedAmount;
 
     const update = await server.db.execute({
-        method: 'db.object.update',
+        execute: 'db.object.update',
         array: 'organizations',
         object: {
             uuid: organizationId,
@@ -440,7 +440,7 @@ async function applyBalanceEntry(organizationId, usageObject) {
     }
 
     const response = await server.db.execute({
-        method: 'db.object.read',
+        execute: 'db.object.read',
         array: 'organizations',
         object: { uuid: organizationId },
         organizationId: platformOrgId
@@ -456,7 +456,7 @@ async function applyBalanceEntry(organizationId, usageObject) {
     const balance = Number(organization.balance);
     const organizationBalance = balance > 0;
     const event = {
-        method: 'organization.balance',
+        execute: 'organization.balance',
         organizationId,
         organizationBalance,
         balance,
@@ -492,7 +492,7 @@ function getPaymentReference(options = {}) {
 
 async function findPaymentTransaction(organizationId, provider, paymentReference) {
     const response = await server.db.execute({
-        method: 'db.object.read',
+        execute: 'db.object.read',
         array: 'transactions',
         organizationId,
         filter: {
@@ -512,7 +512,7 @@ async function findPaymentTransaction(organizationId, provider, paymentReference
 
 async function updatePaymentTransaction(organizationId, transaction, update) {
     const response = await server.db.execute({
-        method: 'db.object.update',
+        execute: 'db.object.update',
         array: 'transactions',
         organizationId,
         object: {
@@ -540,7 +540,7 @@ async function createPaymentTransaction(organizationId, options, provider, payme
     }
 
     const response = await server.db.execute({
-        method: 'db.object.create',
+        execute: 'db.object.create',
         array: 'transactions',
         organizationId,
         object: {
@@ -1051,7 +1051,7 @@ async function saveAIToTenantLedger(organizationId, stats) {
             return;
         }
         await server.db.execute({
-            method: 'db.object.create',
+            execute: 'db.object.create',
             array: 'servers_usage',
             object: createAIUsageObject(organizationId, stats),
             organizationId
@@ -1068,7 +1068,7 @@ async function saveAIToPlatformLedger(organizationId, stats) {
             return;
         }
         await server.db.execute({
-            method: 'db.object.create',
+            execute: 'db.object.create',
             array: 'servers_usage',
             object: {
                 ...createAIUsageObject(platformOrgId, stats),
@@ -1095,7 +1095,7 @@ async function saveToLedgerDatabase(organizationId, stats) {
             return;
         }
         await server.db.execute({
-            method: 'db.object.create',
+            execute: 'db.object.create',
             array: 'servers_bandwidth',
             object: {
                 organizationId: platformOrgId,   // Platform workspace
@@ -1129,7 +1129,7 @@ async function saveToTenantBilling(organizationId, stats) {
             return;
         }
         await server.db.execute({
-            method: 'db.object.create',
+            execute: 'db.object.create',
             array: 'servers_usage',
             object: {
                 organizationId,                     // Tenant sandbox segment route
