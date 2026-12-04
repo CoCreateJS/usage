@@ -1,6 +1,6 @@
 {
   "name": "@cocreate/usage",
-  "version": "2.0.3",
+  "version": "3.0.0",
   "description": "Server-side usage metering and billing ledgers for CoCreate organizations.",
   "keywords": [
     "cocreate-usage",
