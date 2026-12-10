@@ -1,6 +1,6 @@
 {
   "name": "@cocreate/usage",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Data-driven usage metering and billing ledger for multi-tenant applications. Records priced resource consumption, credits and payment events, calculates charges and projects organization balances.",
   "keywords": [
     "cocreatejs",
